@@ -1,0 +1,52 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teclado virtual</title>
+<style>
+:root{--bg:#07090f;--key:#0d111c;--line:#1b2236;--fg:#e8ecf5;--red:#ff2e63;--cyan:#22e6ff}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(700px 300px at 0 0,#220813 0,transparent 60%),radial-gradient(700px 300px at 100% 100%,#04202a 0,transparent 60%),var(--bg);
+ color:var(--fg);font:600 clamp(14px,2.2vh,22px) system-ui,sans-serif;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none}
+#top{display:flex;justify-content:space-between;align-items:center;padding:4px 10px;color:#7d88a0;font-size:12px}
+#rows{flex:1;display:flex;flex-direction:column;gap:6px;padding:4px 10px 10px;min-height:0}
+.row{flex:1;display:flex;gap:6px;min-height:0}
+button{flex:1;min-width:0;font:inherit;color:var(--cyan);background:var(--key);border:1px solid var(--line);border-radius:9px;cursor:pointer;
+ text-shadow:0 0 8px #22e6ff66;transition:box-shadow .1s,border-color .1s}
+button:hover{border-color:var(--cyan);box-shadow:0 0 12px #22e6ff55}button:active{background:#13203a}
+button.sp{color:var(--red);text-shadow:0 0 8px #ff2e6366}button.sp:hover{border-color:var(--red);box-shadow:0 0 12px #ff2e6355}
+button.on{background:#2a0a16;border-color:var(--red);box-shadow:0 0 14px #ff2e6377}
+button.wide{flex:2}button.space{flex:6}button.enter{flex:2;background:linear-gradient(135deg,#ff2e63,#c01048);border-color:var(--red);color:#fff;text-shadow:none}
+#x{flex:0;padding:2px 10px}
+</style></head><body>
+<div id="top"><span>Teclado virtual · escribe en el campo activo de la pestaña</span><button id="x" class="sp">✕</button></div>
+<div id="rows"></div>
+<script>
+var L={abc:[["1","2","3","4","5","6","7","8","9","0"],["q","w","e","r","t","y","u","i","o","p"],["a","s","d","f","g","h","j","k","l","ñ"],["⇧","z","x","c","v","b","n","m","⌫"],["?123","space","enter"]],
+ sym:[["1","2","3","4","5","6","7","8","9","0"],["@","#","$","%","&","*","-","+","(",")"],["!","\"","'",":",";","/","?","¿","¡","="],["á","é","í","ó","ú","ü","_",".",",","⌫"],["ABC","space","enter"]]};
+var layer="abc",shift=false,caps=false;
+function send(o){console.log("EFKEY:"+encodeURIComponent(JSON.stringify(o)));}
+function draw(){
+  var r=document.getElementById("rows");r.textContent="";
+  L[layer].forEach(function(row){var d=document.createElement("div");d.className="row";
+    row.forEach(function(k){var b=document.createElement("button"),t=k;
+      if(k==="space"){b.className="space";t="espacio";}
+      else if(k==="enter"){b.className="enter";t="↵";}
+      else if(k==="⇧"){b.className="sp wide"+(caps?" on":shift?" on":"");}
+      else if(k==="⌫"||k==="?123"||k==="ABC"){b.className="sp wide";}
+      else if(layer==="abc"&&(shift||caps)&&k.length===1&&/[a-zñ]/.test(k))t=k.toUpperCase();
+      b.textContent=t;
+      b.onmousedown=function(e){e.preventDefault();};
+      b.onclick=function(){press(k,t);};d.appendChild(b);});
+    r.appendChild(d);});
+}
+function press(k,t){
+  if(k==="⇧"){if(caps){caps=false;shift=false;}else if(shift){caps=true;}else shift=true;draw();return;}
+  if(k==="?123"){layer="sym";draw();return;}
+  if(k==="ABC"){layer="abc";draw();return;}
+  if(k==="⌫"){send({a:"b"});return;}
+  if(k==="enter"){send({a:"e"});return;}
+  if(k==="space"){send({a:"t",t:" "});return;}
+  send({a:"t",t:t});
+  if(shift&&!caps){shift=false;draw();}
+}
+document.getElementById("x").onclick=function(){send({a:"x"});};
+draw();
+</script></body></html>

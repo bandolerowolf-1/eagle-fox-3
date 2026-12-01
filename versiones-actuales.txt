@@ -1,0 +1,44 @@
+NAME="Linux Mint"
+VERSION="22.3 (Zena)"
+ID=linuxmint
+ID_LIKE="ubuntu debian"
+PRETTY_NAME="Linux Mint 22.3"
+VERSION_ID="22.3"
+HOME_URL="https://www.linuxmint.com/"
+SUPPORT_URL="https://forums.linuxmint.com/"
+BUG_REPORT_URL="http://linuxmint-troubleshooting-guide.readthedocs.io/en/latest/"
+PRIVACY_POLICY_URL="https://www.linuxmint.com/"
+VERSION_CODENAME=zena
+UBUNTU_CODENAME=noble
+Name: PyQt6
+Version: 6.12.0
+Summary: Python bindings for the Qt cross platform application toolkit
+Home-page: 
+Author: 
+Author-email: Riverbank Computing Limited <info@riverbankcomputing.com>
+License: 
+Location: /home/wolf/Escritorio/eagle-fox/.venv/lib/python3.12/site-packages
+Requires: PyQt6-Qt6, PyQt6-sip
+Required-by: PyQt6-WebEngine
+---
+Name: PyQt6-WebEngine
+Version: 6.11.0
+Summary: Python bindings for the Qt WebEngine framework
+Home-page: 
+Author: 
+Author-email: Riverbank Computing Limited <info@riverbankcomputing.com>
+License: 
+Location: /home/wolf/Escritorio/eagle-fox/.venv/lib/python3.12/site-packages
+Requires: PyQt6, PyQt6-sip, PyQt6-WebEngine-Qt6
+Required-by: 
+---
+Name: PyQt6-WebEngine-Qt6
+Version: 6.11.2
+Summary: The subset of a Qt installation needed by PyQt6-WebEngine.
+Home-page: https://www.riverbankcomputing.com/software/pyqt/
+Author: Riverbank Computing Limited
+Author-email: info@riverbankcomputing.com
+License: LGPL v3
+Location: /home/wolf/Escritorio/eagle-fox/.venv/lib/python3.12/site-packages
+Requires: 
+Required-by: PyQt6-WebEngine

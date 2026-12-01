@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <style>
+    :root { color-scheme: dark; }
+    body { width: 280px; margin: 0; padding: 16px; background: #0b0d16; color: #e8eaed;
+           font: 13px "Segoe UI", system-ui, sans-serif; }
+    h1 { margin: 0 0 12px; font-size: 14px; letter-spacing: 2px; color: #00c3ff;
+         text-shadow: 0 0 10px rgba(0,195,255,.6); }
+    #estado { margin-bottom: 12px; font-weight: 600; }
+    .ok { color: #4ade80; } .mal { color: #fbbf24; }
+    .fila { display: flex; justify-content: space-between; padding: 6px 0;
+            border-top: 1px solid #1e293b; color: #94a3b8; }
+    .fila b { color: #e8eaed; }
+  </style>
+</head>
+<body>
+  <h1>EAGLE CLAW ANTIVIRUS</h1>
+  <div id="estado">Comprobando...</div>
+  <div class="fila"><span>Sitios bloqueados</span><b id="bloqueos">0</b></div>
+  <div class="fila"><span>Dominios en la lista</span><b id="dominios">0</b></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>.-</title>
+<style>
+:root{--bg:#07090f;--pn:#0d111c;--ln:#1b2236;--fg:#e8ecf5;--mut:#7d88a0;--red:#ff2e63;--cy:#22e6ff}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:13px monospace;display:flex;flex-direction:column;padding:10px;box-sizing:border-box;gap:7px}
+h1{font-size:14px;margin:0;color:var(--cy);text-shadow:0 0 10px #22e6ff66}
+input,button{font:inherit;color:var(--fg);background:#0a0d16;border:1px solid var(--ln);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--cy)}button:disabled{opacity:.4;cursor:default}
+#tabs{display:flex;gap:4px}#tabs button{flex:1;border-radius:6px 6px 0 0}#tabs button.on{color:var(--cy);border-color:var(--cy);box-shadow:0 0 10px #22e6ff44}
+#desc,#st{color:var(--mut);font-size:12px}#st{min-height:16px;word-break:break-word}
+.sp{color:var(--red)}
+#addr{color:var(--red);word-break:break-all;display:block;margin:4px 0;user-select:all}#mm{color:var(--mut);font-size:11px;letter-spacing:1px;word-break:break-all}
+#log{flex:1;overflow:auto;border:1px solid var(--ln);border-radius:6px;padding:8px;background:var(--pn);min-height:90px}
+#log div{margin:3px 0;white-space:pre-wrap;word-break:break-word}.m{color:var(--mut);font-size:12px}
+.row{display:flex;gap:6px}.row input{flex:1;min-width:0}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>// MORSE //</h1>
+<div id="tabs"><button id="t1" class="on">Sesión</button><button id="t2">Fijo</button></div>
+<div id="desc"></div>
+<div id="setup" class="row"><input id="pw" type="password" placeholder="Contraseña compartida (mín. 8)" autocomplete="off"><button id="on">Activar Tor</button></div>
+<div id="st"></div>
+<div id="me" hidden><span>Tu dirección:</span><code id="addr"></code><div class="row"><button id="cp">Copiar</button><label><input type="checkbox" id="mc" checked> Morse</label></div><div id="mm"></div></div>
+<div id="peer" class="row" hidden><input id="to" placeholder="Dirección .onion del contacto" autocomplete="off"><button id="cn">Conectar</button></div>
+<div id="log"></div>
+<div class="row"><input id="t" placeholder="Mensaje…" autocomplete="off"><button id="s">Enviar</button></div>
+<div><button id="off" class="sp" hidden>Detener</button></div>
+<small id="foot" style="color:var(--mut)">Esc o Ctrl+Alt+M cierran el panel. Cerrarlo no apaga Tor: usa «Detener».</small>
+<script>
+var M={A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..",
+"0":"-----","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----."};
+var $=function(i){return document.getElementById(i)},API="http://127.0.0.1:38998/c/",mode="ephemeral",last=0;
+var DESC={ephemeral:"Sesión: dirección nueva cada vez. Nada queda en disco; al detener se borra todo.",
+          fixed:"Fijo: siempre la misma dirección, así tus contactos te encuentran. La llave se guarda en ~/.local/share/eaglefox-chat."};
+function morse(s){return s.toUpperCase().split("").map(function(c){return c===" "?"/":(M[c]||"?");}).join(" ");}
+function call(p,b){return fetch(API+p,{method:"POST",body:JSON.stringify(b||{})}).then(function(r){return r.json();});}
+function get(p){return fetch(API+p).then(function(r){return r.json();});}
+function line(txt,cls){var d=document.createElement("div");if(cls)d.className=cls;d.textContent=txt;$("log").appendChild(d);$("log").scrollTop=1e9;}
+function show(m){
+  if(m.w==="sys"){line("· "+m.t,"m");return;}
+  line((m.w==="me"?"Tú: ":"Contacto: ")+m.t);if($("mc").checked)line(morse(m.t),"m");}
+function setMode(m){mode=m;$("t1").className=m==="ephemeral"?"on":"";$("t2").className=m==="fixed"?"on":"";$("desc").textContent=DESC[m];}
+$("t1").onclick=function(){setMode("ephemeral");};$("t2").onclick=function(){setMode("fixed");};
+function paint(s){
+  var off=s.state==="off",ready=s.state==="ready";
+  if(!off)setMode(s.mode);
+  $("t1").disabled=!off&&s.mode!=="ephemeral";$("t2").disabled=!off&&s.mode!=="fixed";
+  $("setup").hidden=!off;$("me").hidden=!ready;$("peer").hidden=!(ready&&!s.connected);$("off").hidden=off;
+  $("off").textContent=s.state==="error"?"Reiniciar":(s.mode==="ephemeral"?"Detener y borrar":"Detener");
+  $("on").disabled=false;
+  var t="";
+  if(s.state==="starting")t="Tor arrancando… "+s.pct+"%"+(s.log.length?" · "+s.log[s.log.length-1]:"");
+  else if(ready){$("addr").textContent=s.onion;$("mm").textContent="huella: "+morse(s.onion.slice(0,8));
+    t=s.connected?"Conectado con el contacto.":(s.connecting?"Conectando…":"Listo. Pasa tu dirección y la contraseña a tu contacto.");}
+  else if(s.state==="error")t=s.err+(s.log.length?"  ["+s.log.slice(-2).join(" | ")+"]":"");
+  $("st").textContent=t;}
+function tick(){
+  get("status").then(paint).catch(function(){$("st").textContent="No responde el módulo del chat (chatnet). ¿Corriste la instalación?";});
+  get("poll?after="+last).then(function(d){(d.msgs||[]).forEach(function(m){last=m.i;show(m);});}).catch(function(){});}
+function activar(){var p=$("pw").value;$("on").disabled=true;
+  call("start",{mode:mode,secret:p}).then(function(r){if(!r.ok){$("st").textContent=r.err;$("on").disabled=false;}else{$("pw").value="";tick();}}).catch(function(){$("on").disabled=false;});}
+$("on").onclick=activar;$("pw").onkeydown=function(e){if(e.key==="Enter")activar();};
+$("cn").onclick=function(){call("connect",{onion:$("to").value}).then(function(r){if(!r.ok)$("st").textContent=r.err;});};
+$("to").onkeydown=function(e){if(e.key==="Enter")$("cn").onclick();};
+function enviar(){var v=$("t").value.trim();if(!v)return;call("send",{text:v}).then(function(r){if(!r.ok)$("st").textContent=r.err;else $("t").value="";});}
+$("s").onclick=enviar;$("t").onkeydown=function(e){if(e.key==="Enter")enviar();};
+$("off").onclick=function(){call("stop").then(function(){$("log").textContent="";last=0;tick();});};
+$("cp").onclick=function(){var t=$("addr").textContent;if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){$("st").textContent="Dirección copiada.";}).catch(function(){});};
+document.onkeydown=function(e){if(e.key==="Escape"||(e.ctrlKey&&e.altKey&&e.code==="KeyM")){
+  $("log").textContent="";$("t").value="";$("pw").value="";call("clear");console.log("EFCHAT:hide");}};
+setMode("ephemeral");tick();setInterval(tick,1200);
+</script></body></html>

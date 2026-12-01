@@ -1,0 +1,2 @@
+# Dominios que bloquean ventanas emergentes en primer plano
+m3u.cl

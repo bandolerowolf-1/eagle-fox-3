@@ -1,0 +1,10 @@
+Coloca aqui las extensiones de Chromium (Manifest V3) que quieras que EAGLE FOX instale solo.
+Cada extension va en su propia subcarpeta con su manifest.json, por ejemplo:
+
+    extensions/eagle-claw-antivirus/manifest.json
+    extensions/eagle-claw-antivirus/background.js
+    extensions/eagle-claw-antivirus/popup.html
+    extensions/eagle-claw-antivirus/icons/...
+
+Requiere PyQt6 6.10 o superior. Qt implementa solo una parte de las APIs chrome.*,
+asi que algunas extensiones pueden no funcionar del todo.

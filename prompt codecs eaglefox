@@ -1,0 +1,3 @@
+cd ~/Escritorio/eagle-fox/.venv/lib/python3.12/site-packages/PyQt6/Qt6
+cp -a ~/qt-con-codecs/libQt6WebEngine*.so.6 lib/
+cp -a ~/qt-con-codecs/QtWebEngineProcess libexec/

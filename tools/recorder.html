@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grabador OBS - EAGLE FOX</title>
+<style>
+:root{--bg:#07090f;--panel:#0d111c;--line:#1b2236;--fg:#e8ecf5;--mut:#7d88a0;--red:#ff2e63;--cyan:#22e6ff;--green:#42d392}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:16px;margin:0;color:var(--cyan);text-shadow:0 0 10px #22e6ff66}
+main{width:min(760px,calc(100% - 32px));margin:24px auto;display:flex;flex-direction:column;gap:14px}
+section{padding:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+input,button{font:inherit;color:var(--fg);background:#0a0d16;border:1px solid var(--line);border-radius:6px;padding:8px 11px}
+input{flex:1;min-width:190px}
+button{cursor:pointer}button:hover:not(:disabled){border-color:var(--cyan);box-shadow:0 0 10px #22e6ff44}
+button:disabled{opacity:.45;cursor:default}
+.record{color:var(--red)}.record:hover:not(:disabled){border-color:var(--red);box-shadow:0 0 10px #ff2e6344}
+#state{font-weight:600}#state[data-recording="true"]{color:var(--red)}#state[data-connected="true"]{color:var(--green)}
+.muted{color:var(--mut);font-size:13px;line-height:1.5}
+#message{min-height:20px;color:var(--mut);white-space:pre-wrap;overflow-wrap:anywhere}
+#path{overflow-wrap:anywhere;user-select:text}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>EAGLE FOX · Grabador OBS</h1></header>
+<main>
+ <section>
+  <div class="row">
+   <input id="password" type="password" placeholder="Contraseña de OBS WebSocket (si configuraste una)" autocomplete="off">
+   <button id="connect">Conectar</button><button id="disconnect" disabled>Desconectar</button>
+  </div>
+  <p class="muted">Conexión local a OBS Studio en 127.0.0.1:4455. Eagle Fox solo controla OBS; las fuentes de pantalla y audio se configuran en OBS.</p>
+ </section>
+ <section>
+  <div class="row">
+   <strong id="state" data-connected="false" data-recording="false">Desconectado</strong>
+   <span id="time" class="muted">00:00:00</span>
+   <span id="duration" class="muted">0 s</span>
+  </div>
+  <div class="row" style="margin-top:14px">
+   <button id="start" class="record" disabled>Grabar</button>
+   <button id="pause" disabled>Pausar</button>
+   <button id="stop" disabled>Detener</button>
+  </div>
+ </section>
+ <section>
+  <strong>Último archivo guardado</strong>
+  <div id="path" class="muted" style="margin-top:8px">Todavía no hay una ruta de grabación.</div>
+ </section>
+ <div id="message" role="status" aria-live="polite"></div>
+</main>
+<script>
+var $=function(id){return document.getElementById(id);};
+var sequence=0,pending=Object.create(null),statusPending=false,connected=false,recording=false,paused=false;
+
+function send(action,data){
+  return new Promise(function(resolve){
+    var id=String(++sequence),message={id:id,action:action};
+    if(data)Object.keys(data).forEach(function(key){message[key]=data[key];});
+    pending[id]=resolve;
+    console.log("EFOBS:"+JSON.stringify(message));
+  });
+}
+
+window.efObsResponse=function(id,result){
+  var done=pending[String(id)];
+  if(!done)return;
+  delete pending[String(id)];
+  done(result||{ok:false,error:"OBS devolvió una respuesta vacía."});
+};
+
+function controls(){
+  $("connect").disabled=connected;
+  $("disconnect").disabled=!connected;
+  $("start").disabled=!connected||recording;
+  $("pause").disabled=!connected||!recording;
+  $("stop").disabled=!connected||!recording;
+  $("pause").textContent=paused?"Reanudar":"Pausar";
+}
+
+function showStatus(result){
+  if(!result.ok){
+    if(result.connected===false){
+      connected=false;recording=false;paused=false;
+      $("state").textContent="Desconectado";
+      $("state").dataset.connected="false";
+      $("state").dataset.recording="false";
+      controls();
+    }
+    if(result.error)$("message").textContent=result.error;
+    return;
+  }
+  connected=!!result.connected;
+  if(Object.prototype.hasOwnProperty.call(result,"recording")){
+    recording=!!result.recording;
+    paused=!!result.paused;
+    if(result.timecode)$("time").textContent=result.timecode;
+    if(Number.isFinite(Number(result.duration_ms))){
+      $("duration").textContent=(Math.max(0,Number(result.duration_ms))/1000).toFixed(1)+" s";
+    }
+    $("state").textContent=recording?(paused?"Grabación pausada":"Grabando"):"Conectado · listo";
+    $("state").dataset.recording=String(recording);
+  }else if(result.message){
+    $("message").textContent=result.message;
+    if(connected){
+      $("state").textContent="Conectado · listo";
+      $("state").dataset.recording="false";
+    }
+  }
+  $("state").dataset.connected=String(connected);
+  if(result.last_output_path)$("path").textContent=result.last_output_path;
+  if(result.output_path){
+    $("path").textContent=result.output_path;
+    $("message").textContent="Grabación guardada.";
+  }
+  if(!connected){
+    recording=false;paused=false;
+    $("state").textContent="Desconectado";
+  }
+  controls();
+  if(result.error)$("message").textContent=result.error;
+  else if(result.ok&&Object.prototype.hasOwnProperty.call(result,"recording"))$("message").textContent="";
+}
+
+function run(action,data){
+  return send(action,data).then(function(result){showStatus(result);return result;});
+}
+
+$("connect").onclick=function(){
+  var password=$("password").value;
+  $("password").value="";
+  $("message").textContent="Conectando con OBS…";
+  run("connect",{password:password});
+  password="";
+};
+$("disconnect").onclick=function(){run("disconnect");};
+$("start").onclick=function(){run("start");};
+$("pause").onclick=function(){run(paused?"resume":"pause");};
+$("stop").onclick=function(){run("stop");};
+
+function poll(){
+  if(statusPending)return;
+  statusPending=true;
+  send("status").then(function(result){
+    showStatus(result);
+  }).finally(function(){statusPending=false;});
+}
+poll();
+setInterval(poll,1000);
+</script>
+</body>
+</html>

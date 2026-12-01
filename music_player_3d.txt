@@ -1,0 +1,285 @@
+"""Ventana independiente tipo Mini-App con chasis Nemesis Prime 3D Exacto + Teclas y Bocinas Reactivas."""
+from __future__ import annotations
+import math
+import os
+import random
+from PyQt6.QtCore import QPointF, QRect, QTimer, QUrl, Qt
+from PyQt6.QtGui import QColor, QPainter, QPen, QPixmap, QRadialGradient
+from PyQt6.QtWebEngineCore import QWebEnginePage, QWebEngineProfile, QWebEngineSettings
+from PyQt6.QtWebEngineWidgets import QWebEngineView
+from PyQt6.QtWidgets import QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
+
+H = "https://"
+SERVICIOS = [
+    ("AccuRadio", "https://accuradio.com"),
+    ("SomaFM", "https://somafm.com"),
+    ("Jamendo Music", "https://jamendo.com"),
+    ("Radiooooo", "https://radiooooo.com"),
+    ("Jango", "https://jango.com"),
+    ("DI.FM EuroDance", "https://www.di.fm/eurodance"),
+    ("You42", "https://www.you42.com/"),
+    ("TopMediai", "https://es.topmediai.com/app/creation-hub/?language=es"),
+    ("Radio Garden", "https://radio.garden/"),
+    ("Deezer", "https://deezer.com"),
+    ("▶ YouTube Music", H + "youtube.com"),
+    ("● Spotify", H + "spotify.com"),
+    ("☁ SoundCloud", H + "soundcloud.com"),
+    ("📦 Amazon Music", "https://music.amazon.com.mx/"),
+    ("◈ Bandcamp", H + "bandcamp.com"),
+    ("⚡ Audiomack", H + "audiomack.com"),
+    ("♫ Last.fm", H + "www.last.fm"),
+    ("📻 TuneIn", H + "tunein.com"),
+    ("🇲🇽 Radio.net MX", H + "mx.radio.net"),
+    ("🎬 Odysee", H + "odysee.com"),
+    ("🎵 TikTok Sound Library", "https://www.tiktok.com/tiktokstudio/sound-library"),
+    ("🇮🇹 Italo.nu", "https://www.italo.nu/index.php"),
+    ("🔊 Hearthis.at", "https://hearthis.at/"),
+    ("🔥 Audius Trending", "https://audius.co/trending?timeRange=week"),
+    ("🤠 Mix Grupero MX", "https://emisoras.com.mx/mix-grupero/"),
+    ("❤ iHeartRadio MX", "https://iheartradio.mx/"),
+    ("🎶 SoundBliz", H + "soundbliz.com"),
+    ("🌀 Hypnose MX", "https://hypnose.com.mx/"),
+    ("🎥 Dailymotion Music", "https://dailymotion.com"),
+    ("Vimeo Music", "https://vimeo.com/categories/music"),
+]
+
+
+class NemesisChassisWidget(QWidget):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.audio_active = False
+        self.bass_level = 0.0
+        self.phase = 0.0
+
+        skin_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nemesis_skin.png")
+        self.skin_pix = QPixmap(skin_path) if os.path.exists(skin_path) else QPixmap()
+
+        self._timer = QTimer(self)
+        self._timer.setInterval(33)
+        self._timer.timeout.connect(self._tick_audio)
+        self._timer.start()
+
+    def set_audio_active(self, active: bool) -> None:
+        self.audio_active = active
+        if not active:
+            self.bass_level = 0.0
+            self.update()
+
+    def _tick_audio(self) -> None:
+        if self.audio_active:
+            self.phase += 0.30
+            beat = abs(math.sin(self.phase)) ** 2
+            jitter = random.uniform(0.0, 0.35)
+            target = min(1.0, beat * 0.75 + jitter)
+            self.bass_level = self.bass_level * 0.42 + target * 0.58
+            self.update()
+        elif self.bass_level > 0.01:
+            self.bass_level *= 0.8
+            self.update()
+
+    def paintEvent(self, event) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        w, h = self.width(), self.height()
+        pulse = self.bass_level
+
+        p.fillRect(self.rect(), QColor("#07090C"))
+
+        if not self.skin_pix.isNull():
+            sw, sh = self.skin_pix.width(), self.skin_pix.height()
+
+            # 1. Cabecera 3D (Casco Nemesis Prime + hombros + barra de estado)
+            top_h = 92
+            src_top = QRect(0, int(sh * 0.032), sw, int(sh * 0.105))
+            p.drawPixmap(QRect(0, 0, w, top_h), self.skin_pix, src_top)
+
+            # 2. Pilares laterales 3D con luces rojas
+            bot_h = 135
+            mid_h = max(10, h - top_h - bot_h)
+            src_left = QRect(0, int(sh * 0.14), int(sw * 0.025), int(sh * 0.68))
+            src_right = QRect(int(sw * 0.975), int(sh * 0.14), int(sw * 0.025), int(sh * 0.68))
+            p.drawPixmap(QRect(0, top_h, 22, mid_h), self.skin_pix, src_left)
+            p.drawPixmap(QRect(w - 22, top_h, 22, mid_h), self.skin_pix, src_right)
+
+            # 3. Base inferior 3D (Subwoofers metálicos + luces turquesa + teclas PREV/REV/STOP/NEXT)
+            src_bot = QRect(0, int(sh * 0.822), sw, int(sh * 0.178))
+            p.drawPixmap(QRect(0, h - bot_h, w, bot_h), self.skin_pix, src_bot)
+        else:
+            p.setPen(QPen(QColor("#FF1E38"), 2))
+            p.drawRect(self.rect().adjusted(4, 4, -4, -4))
+            p.setPen(QColor("#00E5FF"))
+            p.drawText(
+                self.rect(),
+                Qt.AlignmentFlag.AlignCenter,
+                "Guarda la imagen como: ~/Escritorio/eagle-fox/nemesis_skin.png",
+            )
+
+        # 4. Animación reactiva sobre ojos y bocinas 3D cuando suena audio
+        if pulse > 0.02 and not self.skin_pix.isNull():
+            cx = w / 2.0
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(255, 30, 56, int(110 * pulse)))
+            p.drawEllipse(QPointF(cx - 18, 36), 15 + pulse * 5, 7 + pulse * 3)
+            p.drawEllipse(QPointF(cx + 18, 36), 15 + pulse * 5, 7 + pulse * 3)
+
+            scy = h - 56.0
+            for scx in (w * 0.222, w * 0.778):
+                r = 36.0 + pulse * 14.0
+                grad = QRadialGradient(scx, scy, r)
+                grad.setColorAt(0.0, QColor(0, 229, 255, int(130 * pulse)))
+                grad.setColorAt(0.65, QColor(0, 229, 255, int(55 * pulse)))
+                grad.setColorAt(1.0, QColor(0, 229, 255, 0))
+                p.setBrush(grad)
+                p.drawEllipse(QPointF(scx, scy), r, r)
+
+            p.setBrush(QColor(0, 229, 255, int(140 * pulse)))
+            for vx in (w * 0.095, w * 0.323, w * 0.677, w * 0.905):
+                bar_h = 14.0 + pulse * 38.0
+                p.drawRoundedRect(int(vx - 3), int(h - 32 - bar_h), 6, int(bar_h), 3, 3)
+
+
+class MusicPlayerWindow(QMainWindow):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("EAGLE FOX // NEMESIS PRIME AUDIO DECK")
+        self.resize(1100, 790)
+        self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose, True)
+
+        self.chassis = NemesisChassisWidget(self)
+        self.chassis.setObjectName("nemesisChassis")
+        outer = QVBoxLayout(self.chassis)
+        outer.setContentsMargins(22, 86, 22, 130)
+        outer.setSpacing(0)
+
+        screen_frame = QFrame(self.chassis)
+        screen_frame.setObjectName("nemesisScreenFrame")
+        lay = QVBoxLayout(screen_frame)
+        lay.setContentsMargins(2, 2, 2, 2)
+        lay.setSpacing(0)
+
+        bar = QWidget(screen_frame)
+        bar.setObjectName("musicHudBar")
+        blay = QHBoxLayout(bar)
+        blay.setContentsMargins(10, 6, 10, 6)
+        blay.setSpacing(6)
+
+        badge = QLabel("AUDIO DECK", bar)
+        badge.setObjectName("hudBadge")
+        blay.addWidget(badge)
+
+        self.view = QWebEngineView(screen_frame)
+        profile = QWebEngineProfile.defaultProfile()
+        profile.setHttpUserAgent(
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        )
+        profile.setPersistentCookiesPolicy(QWebEngineProfile.PersistentCookiesPolicy.ForcePersistentCookies)
+        page = QWebEnginePage(profile, self.view)
+        page.settings().setAttribute(QWebEngineSettings.WebAttribute.ForceDarkMode, True)
+        page.recentlyAudibleChanged.connect(self._on_audio_state_changed)
+        self.view.setPage(page)
+
+        self._btns: list[QPushButton] = []
+        for idx, (nombre, url) in enumerate(SERVICIOS[:4]):
+            btn = QPushButton(nombre, bar)
+            btn.setObjectName("hudTab")
+            btn.setCheckable(True)
+            btn.setChecked(idx == 0)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.clicked.connect(lambda _c, u=url, i=idx: self._seleccionar(i))
+            blay.addWidget(btn)
+            self._btns.append(btn)
+
+        self.combo = QComboBox(bar)
+        self.combo.setObjectName("hudCombo")
+        self.combo.setMinimumWidth(195)
+        for nombre, _url in SERVICIOS:
+            self.combo.addItem(nombre)
+        self.combo.currentIndexChanged.connect(self._seleccionar)
+        blay.addWidget(self.combo)
+        blay.addStretch(1)
+
+        btn_back = QPushButton("←", bar)
+        btn_back.setObjectName("hudNav")
+        btn_back.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_back.clicked.connect(self.view.back)
+
+        btn_rel = QPushButton("↻", bar)
+        btn_rel.setObjectName("hudNav")
+        btn_rel.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn_rel.clicked.connect(self.view.reload)
+
+        blay.addWidget(btn_back)
+        blay.addWidget(btn_rel)
+
+        lay.addWidget(bar)
+        lay.addWidget(self.view, 1)
+        outer.addWidget(screen_frame, 1)
+
+        self._overlay_btns: list[QPushButton] = []
+        for tip, fn in [
+            ("PREV (Atrás)", self.view.back),
+            ("REV (Recargar)", self.view.reload),
+            ("STOP (Detener)", self.view.stop),
+            ("NEXT (Adelante)", self.view.forward),
+        ]:
+            ob = QPushButton("", self.chassis)
+            ob.setToolTip(tip)
+            ob.setCursor(Qt.CursorShape.PointingHandCursor)
+            ob.setStyleSheet('''
+                QPushButton { background: rgba(0, 229, 255, 0); border: 1px solid transparent; border-radius: 6px; }
+                QPushButton:hover { background: rgba(0, 229, 255, 45); border: 1px solid #00E5FF; }
+                QPushButton:pressed { background: rgba(255, 30, 56, 80); border: 1px solid #FF1E38; }
+            ''')
+            ob.clicked.connect(fn)
+            self._overlay_btns.append(ob)
+
+        self.setStyleSheet('''
+            QFrame#nemesisScreenFrame { background: #07090C; border: 2px solid #3D4756; border-left: 2px solid #FF1E38; border-right: 2px solid #FF1E38; border-radius: 6px; }
+            QWidget#musicHudBar { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #1D232E, stop:1 #0E1117); border-bottom: 2px solid #FF1E38; }
+            QLabel#hudBadge { background: #1A080C; color: #FF2E46; border: 1px solid #FF2E46; border-radius: 4px; padding: 4px 9px; font-weight: 900; font-size: 11px; letter-spacing: 1.5px; }
+            QPushButton#hudTab { background: #141821; color: #E2E8F0; border: 1px solid #3D4756; border-radius: 6px; padding: 5px 11px; font-weight: 700; }
+            QPushButton#hudTab:hover { border: 1px solid #00E5FF; color: #FFFFFF; }
+            QPushButton#hudTab:checked { background: #241218; color: #FF334B; border: 1px solid #FF334B; border-bottom: 3px solid #00E5FF; font-weight: 800; }
+            QComboBox#hudCombo { background: #141821; color: #00E5FF; border: 1px solid #00A8BD; border-radius: 6px; padding: 4px 10px; font-weight: 700; }
+            QComboBox#hudCombo:hover { border: 1px solid #FF243E; }
+            QComboBox#hudCombo QAbstractItemView { background: #141820; color: #E6EDF5; selection-background-color: #FF1E38; selection-color: #FFFFFF; border: 1px solid #FF1E38; }
+            QPushButton#hudNav { background: #161B24; color: #00E5FF; border: 1px solid #3D4756; border-radius: 6px; padding: 5px 9px; font-weight: 800; }
+            QPushButton#hudNav:hover { border: 1px solid #FF243E; color: #FF243E; }
+        ''')
+
+        self.setCentralWidget(self.chassis)
+        self.view.setUrl(QUrl(dict(SERVICIOS).get(self.combo.currentText())))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        w, h = self.chassis.width(), self.chassis.height()
+        y = h - 74
+        btn_h = 44
+        btn_w = max(36, int(w * 0.042))
+        x_positions = [
+            int(w * 0.411) - btn_w // 2,
+            int(w * 0.470) - btn_w // 2,
+            int(w * 0.530) - btn_w // 2,
+            int(w * 0.589) - btn_w // 2,
+        ]
+        for ob, bx in zip(self._overlay_btns, x_positions):
+            ob.setGeometry(bx, y, btn_w, btn_h)
+
+    def _on_audio_state_changed(self, audible: bool) -> None:
+        self.chassis.set_audio_active(audible)
+
+    def _seleccionar(self, idx: int) -> None:
+        if idx < 0 or idx >= len(SERVICIOS):
+            return
+        for i, b in enumerate(self._btns):
+            b.setChecked(i == idx)
+        if self.combo.currentIndex() != idx:
+            self.combo.blockSignals(True)
+            self.combo.setCurrentIndex(idx)
+            self.combo.blockSignals(False)
+        self.view.setUrl(QUrl(list(dict(SERVICIOS).values())[idx]))
+
+    def closeEvent(self, event) -> None:
+        self.view.setUrl(QUrl("about:blank"))
+        super().closeEvent(event)

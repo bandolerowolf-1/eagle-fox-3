@@ -1,0 +1,22 @@
+# Lista de dominios bloqueados por EAGLE FOX / Eagle Claw
+# Un dominio por linea. Tambien acepta formato hosts ("0.0.0.0 dominio.com").
+# Bloquea el dominio y todos sus subdominios.
+malware.test
+evil.test
+doubleclick.net
+googlesyndication.com
+google-analytics.com
+adservice.google.com
+ads.yahoo.com
+scorecardresearch.com
+deliciouslip.com
+nautical-hand.com
+complicated-power.com
+dismal-library.pro
+irresponsible-smoke.com
+adtrafficquality.google
+googleadservices.com
+static.hotjar.com
+otel.highlight.io
+pub.highlight.io
+websdk.appsflyer.com

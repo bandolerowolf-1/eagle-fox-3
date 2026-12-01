@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.log
+venv/
+.venv/
+todo_el_proyecto.txt
+*.deb
+*.exe
+*.AppImage
+# descomenta lo que sea muy pesado:
+# retro_cores/
+# vm/
+# office/

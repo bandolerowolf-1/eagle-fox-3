@@ -1,0 +1,5 @@
+# PyQt6 6.10 o superior para extensiones de Chromium (Manifest V3).
+# Con versiones anteriores todo funciona salvo las extensiones; los addons propios siempre funcionan.
+PyQt6>=6.10
+PyQt6-WebEngine>=6.10
+obsws-python

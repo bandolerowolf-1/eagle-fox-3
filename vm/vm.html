@@ -1,0 +1,36 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Máquina virtual</title>
+<style>
+:root{--bg:#0b0f17;--fg:#e4e8ef;--mut:#8a94a6;--card:#141a26;--line:#263044;--acc:#22d3ee}
+@media (prefers-color-scheme:light){:root{--bg:#f6f7f9;--fg:#1c2330;--mut:#667085;--card:#fff;--line:#d5d9e0;--acc:#0e7490}}
+html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+#st{flex:1;color:var(--mut)}button{font:inherit;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}button:hover{border-color:var(--acc)}
+#screen{flex:1;min-height:0;background:#000}
+</style></head><body>
+<header><span id="st">Conectando…</span><button id="cad">Ctrl+Alt+Supr</button><button id="fs">Pantalla completa</button><button id="re">Reconectar</button></header>
+<div id="screen"></div>
+<script type="module">
+import RFB from "./core/rfb.js";
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search);
+const port=q.get("ws"),pw=q.get("pw")||"";
+history.replaceState(null,"",location.pathname);
+let rfb=null,tries=0,ok=false;
+function say(t){$("st").textContent=t;}
+function connect(){
+  $("screen").textContent="";ok=false;
+  if(!port){say("Falta el puerto. Abre la VM desde el menú de Eagle Fox.");return;}
+  rfb=new RFB($("screen"),"ws://127.0.0.1:"+port,{credentials:{password:pw}});
+  rfb.scaleViewport=true;rfb.background="#000";
+  rfb.addEventListener("credentialsrequired",()=>rfb.sendCredentials({password:pw}));
+  rfb.addEventListener("connect",()=>{ok=true;tries=0;say("Conectada. Haz clic en la pantalla para usar el teclado.");rfb.focus();});
+  rfb.addEventListener("disconnect",()=>{
+    if(!ok&&tries++<20){say("Esperando a QEMU… ("+tries+")");setTimeout(connect,500);}
+    else say(ok?"Desconectada. La VM se apagó o se cerró.":"No se pudo conectar con la VM.");
+  });
+}
+$("cad").onclick=()=>rfb&&rfb.sendCtrlAltDel();
+$("fs").onclick=()=>document.documentElement.requestFullscreen().catch(()=>{});
+$("re").onclick=()=>{tries=0;if(rfb)try{rfb.disconnect();}catch(e){}connect();};
+connect();
+</script></body></html>

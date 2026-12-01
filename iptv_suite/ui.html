@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>IPTV Merge + Simple Client</title>
+<script src="/hls.min.js"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0b0f17;color:#e5e7eb;font-family:system-ui,-apple-system,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+  .topbar{background:#111827;border-bottom:1px solid #1f2937;padding:8px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .brand{color:#38bdf8;font-weight:800;letter-spacing:.5px;margin-right:6px}
+  select,input,button{background:#1f2937;color:#f3f4f6;border:1px solid #374151;border-radius:6px;padding:6px 10px;font-size:13px;outline:none}
+  button{cursor:pointer;transition:.15s}
+  button:hover{background:#374151}
+  .btn-primary{background:#0284c7;border-color:#0369a1;color:#fff;font-weight:600}
+  .btn-primary:hover{background:#0369a1}
+  .btn-danger{color:#f87171;border-color:#7f1d1d}
+  .btn-danger:hover{background:#7f1d1d;color:#fff}
+  .main{flex:1;display:flex;overflow:hidden}
+  .sidebar{width:310px;background:#0f172a;border-right:1px solid #1f2937;display:flex;flex-direction:column}
+  .filters{padding:8px;display:flex;gap:6px;border-bottom:1px solid #1f2937}
+  .filters input{flex:1;min-width:0}
+  .filters select{max-width:125px}
+  .list{flex:1;overflow-y:auto}
+  .item{padding:9px 12px;border-bottom:1px solid #1e293b;cursor:pointer;display:flex;align-items:center;gap:10px;border-left:3px solid transparent}
+  .item:hover{background:#1e293b}
+  .item.active{background:#1e293b;border-left-color:#ef4444;font-weight:600}
+  .item img{width:28px;height:28px;object-fit:contain;border-radius:4px;background:#020617;flex-shrink:0}
+  .item .meta{min-width:0;flex:1}
+  .item .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+  .item .sub{font-size:11px;color:#94a3b8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .count{padding:6px 12px;font-size:12px;color:#94a3b8;background:#0b0f17;border-top:1px solid #1f2937}
+  .player-wrap{flex:1;display:flex;flex-direction:column;background:#000}
+  .video-box{flex:1;position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  video{width:100%;height:100%;background:#000}
+  .overlay-msg{position:absolute;padding:10px 16px;background:rgba(15,23,42,.88);border:1px solid #334155;border-radius:8px;font-size:13px;display:none}
+  .bottombar{background:#111827;border-top:1px solid #1f2937;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .now-info{min-width:0}
+  .now-title{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now-epg{font-size:12px;color:#38bdf8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .actions{display:flex;gap:8px;flex-shrink:0}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal{background:#111827;border:1px solid #374151;border-radius:10px;padding:18px;width:460px;max-width:94vw;display:flex;flex-direction:column;gap:12px}
+  .modal h3{font-size:16px;color:#38bdf8}
+  .row{display:flex;gap:8px}
+  .row input{flex:1}
+  .pl-chip{display:flex;justify-content:space-between;align-items:center;background:#1f2937;padding:6px 10px;border-radius:6px;font-size:12px;margin-top:4px}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <span class="brand">IPTV MERGE + CLIENT</span>
+  <select id="selSource" onchange="renderList()"><option value="">Todas las listas fusionadas</option></select>
+  <button class="btn-primary" onclick="openModal()">+ Gestionar Listas / EPG</button>
+  <button onclick="rebuildAll()" id="btnSync">Sincronizar Merge</button>
+  <a href="/merged.m3u" download="eaglefox_merged.m3u"><button>Exportar M3U</button></a>
+  <button id="btnRc" onclick="openRcModal()">📱 Control remoto</button>
+</div>
+<div class="main">
+  <div class="sidebar">
+    <div class="filters">
+      <input id="txtSearch" placeholder="Buscar canal..." oninput="renderList()">
+      <select id="selGroup" onchange="renderList()"><option value="">Todos los grupos</option></select>
+    </div>
+    <div class="list" id="channelList"></div>
+    <div class="count" id="lblCount">0 canales</div>
+  </div>
+  <div class="player-wrap">
+    <div class="video-box" id="videoBox">
+      <video id="video" controls autoplay playsinline></video>
+      <div class="overlay-msg" id="statusMsg"></div>
+    </div>
+    <div class="bottombar">
+      <div class="now-info">
+        <div class="now-title" id="nowTitle">Selecciona un canal</div>
+        <div class="now-epg" id="nowEpg">Listo para reproducir</div>
+      </div>
+      <div class="actions">
+        <button onclick="copyStream()">Copiar enlace</button>
+        <button onclick="toggleFull()">Pantalla completa</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h3>IPTV Merge — Fuentes M3U y EPG</h3>
+    <div class="row">
+      <input id="inPlName" placeholder="Nombre (ej. MX TV)">
+      <input id="inPlUrl" placeholder="URL http://... o ruta /ruta/lista.m3u">
+      <button class="btn-primary" onclick="addPlaylist()">Añadir M3U</button>
+    </div>
+    <div id="plSaved"></div>
+    <hr style="border-color:#1f2937">
+    <div class="row">
+      <input id="inEpgName" placeholder="Nombre EPG">
+      <input id="inEpgUrl" placeholder="URL XMLTV (.xml)">
+      <button onclick="addEpg()">Añadir EPG</button>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px">
+      <button onclick="closeModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+<div class="modal-bg" id="rcModalBg">
+  <div class="modal">
+    <h3>📱 Control Remoto (Kore / Yatse)</h3>
+    <div id="rcInfo" style="background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:12px;font-size:13px;line-height:1.6;color:#cbd5e1">
+      Apagado. Actívalo para conectar Kore o Yatse (Puerto 8080, usuario <b>kodi</b>, contraseña <b>1</b>).
+    </div>
+    <div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px">
+      <button class="btn-primary" id="btnRcToggle" onclick="toggleRc()">Activar Control Remoto</button>
+      <button onclick="closeRcModal()">Cerrar</button>
+    </div>
+  </div>
+</div>
+<script>
+let STATE = {playlists: [], epgs: [], channels: [], epg: {}};
+let CURRENT = null;
+let hls = null;
+
+function b64u(str){
+  return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function showMsg(txt, autoHide=0){
+  const el = document.getElementById('statusMsg');
+  el.textContent = txt;
+  el.style.display = txt ? 'block' : 'none';
+  if(autoHide > 0) setTimeout(()=>{ el.style.display='none'; }, autoHide);
+}
+async function loadState(){
+  const r = await fetch('/api/state');
+  STATE = await r.json();
+  populateSelectors();
+  renderList();
+  renderSavedPlaylists();
+}
+function populateSelectors(){
+  const selSrc = document.getElementById('selSource');
+  const prevSrc = selSrc.value;
+  selSrc.innerHTML = `<option value="">Todas las listas (${STATE.channels.length})</option>`;
+  STATE.playlists.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p.name; o.textContent = p.name;
+    selSrc.appendChild(o);
+  });
+  selSrc.value = prevSrc;
+
+  const selGrp = document.getElementById('selGroup');
+  const prevGrp = selGrp.value;
+  const groups = [...new Set(STATE.channels.map(c => c.group || 'General'))].sort();
+  selGrp.innerHTML = `<option value="">Todos los grupos</option>`;
+  groups.forEach(g => {
+    const o = document.createElement('option');
+    o.value = g; o.textContent = g;
+    selGrp.appendChild(o);
+  });
+  selGrp.value = prevGrp;
+}
+function getCurrentProgram(tvgId){
+  if(!tvgId || !STATE.epg[tvgId]) return '';
+  const list = STATE.epg[tvgId];
+  return list.length ? list[0].title : '';
+}
+function renderList(){
+  const q = document.getElementById('txtSearch').value.toLowerCase().trim();
+  const src = document.getElementById('selSource').value;
+  const grp = document.getElementById('selGroup').value;
+  const box = document.getElementById('channelList');
+  box.innerHTML = '';
+
+  const filtered = STATE.channels.filter(c => {
+    if(src && c.source_name !== src) return false;
+    if(grp && (c.group || 'General') !== grp) return false;
+    if(q && !c.name.toLowerCase().includes(q) && !(c.group||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  filtered.forEach(ch => {
+    const div = document.createElement('div');
+    div.className = 'item' + (CURRENT && CURRENT.url === ch.url ? ' active' : '');
+    const prog = getCurrentProgram(ch.tvg_id);
+    div.innerHTML = `
+      ${ch.logo ? `<img src="${ch.logo}" onerror="this.style.display='none'">` : ''}
+      <div class="meta">
+        <div class="title">${ch.chno}. ${ch.name}</div>
+        <div class="sub">${prog || ch.group || 'General'}</div>
+      </div>`;
+    div.onclick = () => playChannel(ch);
+    box.appendChild(div);
+  });
+  document.getElementById('lblCount').textContent = `${filtered.length} canales`;
+}
+function playChannel(ch){
+  CURRENT = ch;
+  renderList();
+  const _act = document.querySelector('.item.active');
+  if(_act) _act.scrollIntoView({block:'nearest'});
+  document.getElementById('nowTitle').textContent = `${ch.chno}. ${ch.name}`;
+  const prog = getCurrentProgram(ch.tvg_id);
+  document.getElementById('nowEpg').textContent = prog ? `En emisión: ${prog}` : `${ch.group} • ${ch.source_name}`;
+  showMsg('Conectando stream...');
+
+  const video = document.getElementById('video');
+  const proxied = `/api/proxy?b=${b64u(ch.url)}`;
+  if(hls){ hls.destroy(); hls = null; }
+
+  if(Hls.isSupported()){
+    hls = new Hls({manifestLoadingMaxRetry:6, levelLoadingMaxRetry:6, fragLoadingMaxRetry:10, fragLoadingRetryDelay:500});
+    hls.loadSource(proxied);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => { showMsg(''); video.play().catch(()=>{}); });
+    hls.on(Hls.Events.ERROR, (ev, data) => {
+      if(data.fatal){
+        showMsg('Reintentando señal...', 2500);
+        if(data.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        else if(data.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      }
+    });
+  } else {
+    video.src = proxied;
+    video.play().then(()=>showMsg('')).catch(()=>showMsg('Error al reproducir'));
+  }
+}
+function copyStream(){
+  if(!CURRENT) return;
+  navigator.clipboard.writeText(CURRENT.url);
+  showMsg('Enlace copiado al portapapeles', 2000);
+}
+function toggleFull(){
+  const box = document.getElementById('videoBox');
+  if(!document.fullscreenElement) box.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+}
+function openModal(){ document.getElementById('modalBg').style.display = 'flex'; }
+function closeModal(){ document.getElementById('modalBg').style.display = 'none'; }
+function renderSavedPlaylists(){
+  const el = document.getElementById('plSaved');
+  el.innerHTML = STATE.playlists.map(p => `
+    <div class="pl-chip">
+      <span><b>${p.name}</b> — ${p.source.slice(0,42)}...</span>
+      <button class="btn-danger" onclick="removePlaylist('${p.id}')">Quitar</button>
+    </div>`).join('');
+}
+async function addPlaylist(){
+  const name = document.getElementById('inPlName').value;
+  const source = document.getElementById('inPlUrl').value;
+  if(!source.trim()) return;
+  showMsg('Descargando y fusionando lista...');
+  await fetch('/api/merge/add_playlist', {method:'POST', body:JSON.stringify({name, source})});
+  document.getElementById('inPlName').value = '';
+  document.getElementById('inPlUrl').value = '';
+  await loadState();
+  showMsg('Lista fusionada', 1500);
+}
+async function removePlaylist(id){
+  await fetch('/api/merge/remove_playlist', {method:'POST', body:JSON.stringify({id})});
+  await loadState();
+}
+async function addEpg(){
+  const name = document.getElementById('inEpgName').value;
+  const source = document.getElementById('inEpgUrl').value;
+  if(!source.trim()) return;
+  showMsg('Descargando guía EPG...');
+  await fetch('/api/merge/add_epg', {method:'POST', body:JSON.stringify({name, source})});
+  document.getElementById('inEpgName').value = '';
+  document.getElementById('inEpgUrl').value = '';
+  await loadState();
+  showMsg('EPG actualizado', 1500);
+}
+async function rebuildAll(){
+  const btn = document.getElementById('btnSync');
+  btn.textContent = 'Sincronizando...';
+  await fetch('/api/merge/rebuild', {method:'POST'});
+  await loadState();
+  btn.textContent = 'Sincronizar Merge';
+}
+
+let RC_ON = false, RC_SEQ = 0, RC_TIMER = null, PREV_CH = null;
+function openRcModal(){ document.getElementById('rcModalBg').style.display = 'flex'; }
+function closeRcModal(){ document.getElementById('rcModalBg').style.display = 'none'; }
+
+async function toggleRc(){
+  const info = document.getElementById('rcInfo'), btn = document.getElementById('btnRcToggle'), topBtn = document.getElementById('btnRc');
+  if(!RC_ON){
+    const r = await fetch('/api/rc/start'); const d = await r.json();
+    if(d.ok){
+      RC_ON = true; btn.textContent = 'Apagar Control Remoto'; btn.className = 'btn-danger';
+      topBtn.style.borderColor = '#22c55e'; topBtn.style.color = '#4ade80';
+      info.innerHTML = `<div style="color:#4ade80;font-weight:700;margin-bottom:6px">● Activo (Puerto 8080 fijo)</div>
+        <div><b>IP:</b> <code>${(d.ips||[]).join(' / ')}</code></div>
+        <div><b>Puerto:</b> <code>${d.port}</code> | <b>Usuario:</b> <code>${d.user}</code> | <b>Pass:</b> <code>${d.pass}</code></div>`;
+      syncRcState(); RC_TIMER = setInterval(pollRc, 500);
+    } else { info.textContent = 'Error: ' + (d.error || ''); }
+  } else {
+    await fetch('/api/rc/stop'); RC_ON = false; clearInterval(RC_TIMER);
+    btn.textContent = 'Activar Control Remoto'; btn.className = 'btn-primary';
+    topBtn.style.borderColor = ''; topBtn.style.color = ''; info.textContent = 'Control remoto apagado.';
+  }
+}
+
+async function syncRcState(){
+  if(!RC_ON) return;
+  const v = document.getElementById('video');
+  await fetch('/api/rc/state', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+    title: CURRENT ? CURRENT.name : 'EAGLE FOX IPTV', channel_no: CURRENT ? CURRENT.chno : 1,
+    volume: Math.round(v.volume*100), muted: v.muted, paused: v.paused, playing: !!CURRENT
+  })}).catch(()=>{});
+}
+
+async function pollRc(){
+  if(!RC_ON) return;
+  try{
+    const r = await fetch('/api/rc/poll?after=' + RC_SEQ); const d = await r.json();
+    if(typeof d.last === 'number') RC_SEQ = d.last;
+    for(const c of (d.cmds || [])) execRcCmd(c);
+  }catch(e){}
+}
+
+function execRcCmd(c){
+  const v = document.getElementById('video');
+  const idx = CURRENT ? STATE.channels.findIndex(x => x.url === CURRENT.url) : -1;
+  if(c.act === 'chup' && STATE.channels.length) playChannel(STATE.channels[(idx + 1) % STATE.channels.length]);
+  else if(c.act === 'chdn' && STATE.channels.length) playChannel(STATE.channels[(idx - 1 + STATE.channels.length) % STATE.channels.length]);
+  else if(c.act === 'goto' && STATE.channels.length){
+    const n = parseInt(c.val, 10), t = STATE.channels.find(x => x.chno === n) || STATE.channels[n - 1];
+    if(t) playChannel(t);
+  } else if(c.act === 'last' && PREV_CH) playChannel(PREV_CH);
+  else if(c.act === 'volup'){ v.muted = false; v.volume = Math.min(1, +(v.volume + 0.1).toFixed(2)); }
+  else if(c.act === 'voldn'){ v.volume = Math.max(0, +(v.volume - 0.1).toFixed(2)); }
+  else if(c.act === 'vol'){ const val = parseFloat(c.val); if(!isNaN(val)){ v.muted = false; v.volume = Math.max(0, Math.min(1, val/100)); } }
+  else if(c.act === 'mute') v.muted = !v.muted;
+  else if(c.act === 'pp'){ if(v.paused) v.play().catch(()=>{}); else v.pause(); }
+  else if(c.act === 'stop'){ if(hls){ hls.destroy(); hls = null; } v.pause(); v.removeAttribute('src'); v.load(); CURRENT = null; }
+  else if(c.act === 'fs') toggleFull();
+  syncRcState();
+}
+
+const _basePlayChannel = playChannel;
+playChannel = function(ch){ if(CURRENT && CURRENT.url !== ch.url) PREV_CH = CURRENT; _basePlayChannel(ch); syncRcState(); };
+const _baseExec = execRcCmd;
+execRcCmd = function(c){
+  _baseExec(c);
+  if(['volup','voldn','vol','mute'].includes(c.act)){
+    const v = document.getElementById('video');
+    showMsg(v.muted ? 'Silenciado' : 'Volumen: ' + Math.round(v.volume*100) + '%', 1200);
+  }
+};
+loadState();
+</script>
+</body>
+</html>
