@@ -3,11 +3,7 @@ __pycache__/
 *.log
 venv/
 .venv/
-todo_el_proyecto.txt
 *.deb
-*.exe
-*.AppImage
-# descomenta lo que sea muy pesado:
-# retro_cores/
-# vm/
-# office/
+*.zip
+*.bak*
+todo_el_proyecto.txt
