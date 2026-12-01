@@ -95,3 +95,9 @@ Ctrl+N / Ctrl+Shift+N ventana / ventana privada · F11 pantalla completa · Ctrl
   YouTube normalmente usa VP9/AV1 y funciona.
 - Soporte de extensiones de Chromium parcial (depende de Qt).
 - Tor aquí es solo enrutamiento del tráfico, no un navegador anti-fingerprinting.
+
+## Licencias
+Ver [LICENSE](LICENSE) y [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Licencias
+Ver [LICENSE](LICENSE) y [THIRD_PARTY.md](THIRD_PARTY.md).
