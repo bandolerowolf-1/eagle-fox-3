@@ -18,7 +18,7 @@ ARCH="$(dpkg --print-architecture)"
 [ "$MODE" = "system" ] && ARCH="all"
 WORK="$(mktemp -d)"
 ROOT="$WORK/${PKG}_${VERSION}_${ARCH}"
-SRC_FILES="main.py browser.py obs_bridge.py eagleclaw.py interceptor.py addons.py netproxy.py pages.py settings_dialog.py store.py theme.py icons.py util.py widgets.py apk_downloader.py apk_packages.py web_apk_downloader.py android_launcher.py retro_launcher.py"
+SRC_FILES="main.py browser.py obs_bridge.py eagleclaw.py interceptor.py addons.py netproxy.py pages.py settings_dialog.py store.py theme.py icons.py util.py widgets.py apk_downloader.py apk_packages.py web_apk_downloader.py retro_launcher.py"
 
 mkdir -p "$ROOT"/{DEBIAN,usr/bin,usr/share/applications,usr/share/icons/hicolor/128x128/apps,usr/share/icons/hicolor/256x256/apps,usr/share/doc/$PKG/examples}
 
@@ -43,7 +43,6 @@ if [ "$MODE" = "bundle" ]; then
     --hidden-import=obsws_python --hidden-import=websocket \
     --hidden-import=apk_downloader --hidden-import=apk_packages \
     --hidden-import=web_apk_downloader --hidden-import=radio_player \
-    --hidden-import=android_launcher \
     --hidden-import=retro_launcher --collect-submodules retro_lite $RETRO_DATA \
     --add-data "$PWD/iptv_suite:iptv_suite" --collect-submodules iptv_suite \
     "${SKIN_ARGS[@]}" \

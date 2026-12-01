@@ -156,9 +156,20 @@ class SafeAudioWebPage(QWebEnginePage):
         self.on_popup_blocked = on_popup_blocked
 
     def createWindow(self, _type):
-        if self.on_popup_blocked:
-            self.on_popup_blocked()
-        return None
+        tmp = QWebEnginePage(self.profile(), self)
+
+        def _go(url):
+            host = url.host()
+            if not host:
+                return
+            if host.endswith("somafm.com") or host.endswith("jamendo.com"):
+                self.setUrl(url)
+            elif self.on_popup_blocked:
+                self.on_popup_blocked()
+            tmp.deleteLater()
+
+        tmp.urlChanged.connect(_go)
+        return tmp
 
 
 def _build_circular_cone(pix: QPixmap, cx_ratio: float, cy_ratio: float, r_ratio: float) -> QPixmap:
@@ -438,6 +449,7 @@ class MusicPlayerWindow(QMainWindow):
 
         page = SafeAudioWebPage(profile, self.view, on_popup_blocked=self._on_popup_blocked)
         page.settings().setAttribute(QWebEngineSettings.WebAttribute.ForceDarkMode, True)
+        page.settings().setAttribute(QWebEngineSettings.WebAttribute.PlaybackRequiresUserGesture, False)
         page.recentlyAudibleChanged.connect(self._on_audio_state_changed)
         self.view.setPage(page)
         self.view.loadFinished.connect(lambda _ok: self._set_volume(self.vol_slider.value()))
