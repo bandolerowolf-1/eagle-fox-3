@@ -51,6 +51,7 @@ Código fuente de cada core: https://github.com/libretro (y buildbot.libretro.co
   de idioma (diccionarios y patrones de separación silábica) con sus propias licencias,
   detalladas en el `NOTICE`.
 - **`blocklist_hosts.txt`:** ver `LICENSE-blocklist.txt`.
+- **`tools/7zz.wasm`:** 7-Zip (GNU LGPL con partes BSD), https://www.7-zip.org/ — por verificar versión y licencia exacta.
 
 ## ROMs y BIOS
 
